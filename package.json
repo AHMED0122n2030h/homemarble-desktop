@@ -1,0 +1,62 @@
+{
+  "name": "homemarble-desktop",
+  "productName": "هوم ماربل",
+  "version": "5.6.31",
+  "description": "هوم ماربل - نظام الإدارة (Desktop)",
+  "main": "main.js",
+  "author": "Home Marble",
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.homemarble.desktop",
+    "productName": "هوم ماربل",
+    "executableName": "HomeMarble",
+    "copyright": "Home Marble",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "settings.html",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "shortcutName": "هوم ماربل",
+      "artifactName": "HomeMarble-Setup-${version}-${arch}.${ext}",
+      "language": "1025"
+    }
+  },
+  "dependencies": {
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  }
+}

@@ -1,0 +1,44 @@
+name: Build HomeMarble Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build 64-bit and 32-bit installers
+        run: npx electron-builder --win nsis --x64 --ia32 --config.win.signAndEditExecutable=true
+
+      - name: List artefacts
+        run: dir dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homemarble-desktop-installers
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: HomeMarble Desktop ${{ github.ref_name }}
+          body: "Windows installers for هوم ماربل 5.6.31: 64-bit and 32-bit (Windows 7 SP1 through 11). Same app, same Supabase database. Unsigned, so SmartScreen warns on first run."
+          files: dist/*.exe
+          fail_on_unmatched_files: true

@@ -1,0 +1,23 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إعدادات الاتصال</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+body{font-family:Tahoma,"Segoe UI",sans-serif;margin:0;background:#faf5f4;color:#2a1a1b}
+header{background:#7e1416;color:#fff;padding:14px 20px;font-size:18px;font-weight:700}
+main{padding:18px 22px}label{display:block;font-weight:700;margin:12px 0 5px;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cdbbba;border-radius:8px;font-size:14px;direction:ltr;text-align:left;background:#fff}
+.row{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}button{padding:9px 16px;border-radius:8px;border:1px solid #7e1416;background:#fff;color:#7e1416;font-size:14px;cursor:pointer;font-weight:700}
+button.p{background:#7e1416;color:#fff}#msg{margin-top:14px;min-height:22px;font-size:14px}.ok{color:#1f8a4c}.er{color:#c0312b}small{color:#7b6b6c;display:block;margin-top:4px}
+</style></head><body><header>إعدادات الاتصال بالخادم</header><main>
+<label>رابط الخادم (Supabase URL)</label><input id="url" spellcheck="false">
+<label>مفتاح الاتصال (Publishable / anon key)</label><input id="key" spellcheck="false">
+<small>الإعداد الافتراضي هو خادمك الحالي. غيّره فقط عند نقل النظام لخادم آخر.</small>
+<div class="row"><button id="test">اختبار الاتصال</button><button class="p" id="save">حفظ وإعادة التشغيل</button><button id="reset">استرجاع الافتراضي</button><button id="cancel">إلغاء</button></div>
+<div id="msg"></div></main>
+<script>
+const $=id=>document.getElementById(id), msg=(t,c)=>{$("msg").textContent=t;$("msg").className=c||""};
+hmDesktop.getSettings().then(s=>{$("url").value=s.current.url;$("key").value=s.current.key});
+$("test").onclick=async()=>{msg("جارٍ الاختبار...");const r=await hmDesktop.testConnection({url:$("url").value,key:$("key").value});r.ok?msg("✓ الاتصال ناجح","ok"):msg("✗ "+(r.error||"فشل الاتصال"),"er")};
+$("save").onclick=async()=>{const r=await hmDesktop.saveSettings({url:$("url").value,key:$("key").value});if(!r.ok)return msg(r.error,"er");hmDesktop.closeSettings(true)};
+$("reset").onclick=async()=>{const r=await hmDesktop.resetSettings();$("url").value=r.defaults.url;$("key").value=r.defaults.key;msg("تم استرجاع الإعداد الافتراضي — اضغط حفظ للتطبيق","ok")};
+$("cancel").onclick=()=>hmDesktop.closeSettings(false);
+</script></body></html>
