@@ -22,7 +22,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Build 64-bit and 32-bit installers
-        run: npx electron-builder --win nsis --x64 --ia32 --config.win.signAndEditExecutable=true
+        run: npx electron-builder --win nsis --x64 --ia32 --config.win.signAndEditExecutable=true --publish never
 
       - name: List artefacts
         run: dir dist
