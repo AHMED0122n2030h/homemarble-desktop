@@ -1,6 +1,7 @@
 // هوم ماربل — غلاف سطح المكتب (Electron 22 — يدعم Windows 7/8/8.1/10/11)
 // القوائم كما في البرنامج الأصلي: الملف (إعدادات الاتصال، تحديث، خروج) / عرض (تكبير، تصغير، الحجم الطبيعي، ملء الشاشة) / مساعدة (حول البرنامج، أدوات المطور)
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, session } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const path = require("path");
 const fs = require("fs");
 
@@ -59,6 +60,45 @@ async function doUpdate() {
   if (win) win.webContents.reloadIgnoringCache();
 }
 
+
+// ---------- التحديث التلقائي ----------
+// يفحص إصدارات GitHub عند كل تشغيل، وينزّل الجديد في الخلفية، ويثبّته عند إعادة التشغيل.
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;
+let updState = { checking: false, ready: false, version: "" };
+
+function initUpdater() {
+  autoUpdater.on("error", () => {});
+  autoUpdater.on("update-available", (info) => {
+    updState.checking = true;
+    if (win && !updState.ready) win.setTitle("هوم ماربل — نظام الإدارة (تنزيل تحديث " + info.version + "…)");
+  });
+  autoUpdater.on("update-not-available", () => { updState.checking = false; });
+  autoUpdater.on("update-downloaded", (info) => {
+    updState.ready = true; updState.checking = false; updState.version = info.version;
+    if (win) win.setTitle("هوم ماربل — نظام الإدارة");
+    dialog.showMessageBox(win, {
+      type: "info", title: "تحديث جاهز", message: "تم تنزيل الإصدار " + info.version,
+      detail: "يعيد البرنامج التشغيل الآن لتثبيت التحديث. عملك المحفوظ في الخادم لن يتأثر.",
+      buttons: ["تثبيت الآن", "لاحقاً"], defaultId: 0, cancelId: 1,
+    }).then((r) => { if (r.response === 0) autoUpdater.quitAndInstall(); });
+  });
+  setTimeout(() => { try { autoUpdater.checkForUpdates(); } catch (e) {} }, 5000);
+}
+
+function checkUpdatesManual() {
+  if (updState.ready) return autoUpdater.quitAndInstall();
+  try {
+    autoUpdater.checkForUpdates().then((r) => {
+      if (r && r.updateInfo && r.updateInfo.version === VERSION) {
+        dialog.showMessageBox(win, { type: "info", title: "التحديثات", message: "أنت على أحدث إصدار (" + VERSION + ")", buttons: ["حسناً"] });
+      }
+    }).catch((e) => {
+      dialog.showMessageBox(win, { type: "warning", title: "التحديثات", message: "تعذّر التحقق من التحديثات", detail: String((e && e.message) || e), buttons: ["حسناً"] });
+    });
+  } catch (e) {}
+}
+
 function zoom(delta) { if (!win) return; const wc = win.webContents; wc.setZoomLevel(delta === 0 ? 0 : Math.max(-3, Math.min(5, wc.getZoomLevel() + delta))); }
 
 function buildMenu() {
@@ -66,6 +106,7 @@ function buildMenu() {
     { label: "الملف", submenu: [
       { label: "إعدادات الاتصال", accelerator: "CmdOrCtrl+,", click: openSettings },
       { label: "تحديث", accelerator: "F5", click: doUpdate },
+      { label: "التحقق من التحديثات", click: checkUpdatesManual },
       { type: "separator" },
       { label: "خروج", accelerator: "Alt+F4", click: () => app.quit() },
     ] },
@@ -103,6 +144,6 @@ const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
   app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { buildMenu(); createWindow(); });
+  app.whenReady().then(() => { buildMenu(); createWindow(); initUpdater(); });
   app.on("window-all-closed", () => app.quit());
 }
