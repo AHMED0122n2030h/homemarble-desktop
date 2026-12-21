@@ -307,7 +307,7 @@
     mode = mode || "in";
     app.innerHTML = `
     <div class="auth">
-      <div class="auth-side">${logoSVG(260, "light", true)}<h1>هوم ماربل</h1><p>نظام إداري وتشغيلي متكامل للمعارض والمصنع والمبيعات — كل التحديثات تظهر لحظياً لجميع أصحاب الصلاحية.</p></div>
+      <div class="auth-side">${logoLockup(240, "light")}<p>نظام إداري وتشغيلي متكامل للمعارض والمصنع والمبيعات — كل التحديثات تظهر لحظياً لجميع أصحاب الصلاحية.</p></div>
       <div class="auth-form"><div class="auth-card">
         <h2>${mode === "in" ? "تسجيل الدخول" : mode === "up" ? "إنشاء حساب موظف" : "استعادة كلمة المرور"}</h2>
         <p class="sub">${mode === "reset" ? "أدخل بريدك وسنرسل لك رابط الاستعادة" : "مرحباً بك في نظام هوم ماربل"}</p>
@@ -456,7 +456,7 @@
     const al = alertsList();
     return `<div class="shell">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><div class="mark">${logoSVG(46, "light")}</div><div><b>هوم ماربل</b><small>Home Marble</small></div></div>
+        <div class="brand">${logoLockup(170, "light")}</div>
         <nav class="nav">${navItems().map((n) => n[0] === "sep" ? '<div class="sep"></div>' : `<a href="#/${n[0]}" class="${(n[0] === sub || (n[0] && n[0] === r && !n[0].includes("/"))) || (n[0] === "" && sub === "") ? "on" : ""}">${icon(n[2])}${n[1]}</a>`).join("")}</nav>
         <div class="side-foot">${XS("footer") || "المرحلة الأولى · الأساس والمبيعات"}</div>
       </aside>
@@ -522,7 +522,7 @@
     cols = cols || ["no", "cust", "branch", "type", "value", "status", "date"];
     const H = { no: "رقم الطلب", cust: "اسم العميل", branch: "الفرع", type: "نوع العمل", value: "القيمة", status: "الحالة", date: "تاريخ التحديث" };
     if (!list.length) return '<div class="empty">لا توجد طلبات</div>';
-    return `<div class="tbl-wrap"><table><thead><tr>${cols.map((c) => `<th>${H[c]}</th>`).join("")}</tr></thead><tbody>${list.map((o) => `<tr class="click" data-href="#/order/${o.id}">${cols.map((c) => `<td>${c === "no" ? o.order_no : c === "cust" ? esc(cust(o.customer_id).name) : c === "branch" ? esc(cityOf(o.branch_id)) : c === "type" ? esc(o.work_type) : c === "value" ? money(o.total_value) : c === "status" ? badge(o.status) : d(o.updated_at)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table><thead><tr>${cols.map((c) => `<th>${H[c]}</th>`).join("")}${window.HM_RDEL ? window.HM_RDEL.th("orders") : ""}</tr></thead><tbody>${list.map((o) => `<tr class="click" data-href="#/order/${o.id}">${cols.map((c) => `<td>${c === "no" ? o.order_no : c === "cust" ? esc(cust(o.customer_id).name) : c === "branch" ? esc(cityOf(o.branch_id)) : c === "type" ? esc(o.work_type) : c === "value" ? money(o.total_value) : c === "status" ? badge(o.status) : d(o.updated_at)}</td>`).join("")}${window.HM_RDEL ? window.HM_RDEL.cell("orders", o.id, "طلب #" + (o.order_no || "")) : ""}</tr>`).join("")}</tbody></table></div>`;
   }
 
   function pageDashboard() {
@@ -670,7 +670,7 @@
 
   function docsTable(list, showCust) {
     if (!list.length) return '<div class="empty">لا توجد مستندات</div>';
-    return `<div class="tbl-wrap"><table><thead><tr><th>الرقم</th><th>النوع</th><th>العنوان</th>${showCust ? "<th>العميل</th>" : ""}<th>المبلغ</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>${list.map((x) => `<tr class="click" data-href="#/doc/${x.id}"><td>${x.doc_no}</td><td>${DOC[x.kind][0]}</td><td>${esc(x.title)}</td>${showCust ? `<td>${esc(cust(x.customer_id).name)}</td>` : ""}<td>${money(x.amount)}</td><td>${dbadge(x.status)}</td><td>${d(x.scheduled_date || x.created_at)}</td></tr>`).join("")}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table><thead><tr><th>الرقم</th><th>النوع</th><th>العنوان</th>${showCust ? "<th>العميل</th>" : ""}<th>المبلغ</th><th>الحالة</th><th>التاريخ</th>${window.HM_RDEL ? window.HM_RDEL.th("documents") : ""}</tr></thead><tbody>${list.map((x) => `<tr class="click" data-href="#/doc/${x.id}"><td>${x.doc_no}</td><td>${DOC[x.kind][0]}</td><td>${esc(x.title)}</td>${showCust ? `<td>${esc(cust(x.customer_id).name)}</td>` : ""}<td>${money(x.amount)}</td><td>${dbadge(x.status)}</td><td>${d(x.scheduled_date || x.created_at)}</td>${window.HM_RDEL ? window.HM_RDEL.cell("documents", x.id, (DOC[x.kind] ? DOC[x.kind][0] : "مستند") + " #" + (x.doc_no || "")) : ""}</tr>`).join("")}</tbody></table></div>`;
   }
 
   function pageCustomer(id) {
