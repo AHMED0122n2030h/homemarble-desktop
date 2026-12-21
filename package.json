@@ -1,7 +1,7 @@
 {
   "name": "homemarble-desktop",
   "productName": "هوم ماربل",
-  "version": "5.6.34",
+  "version": "5.6.35",
   "description": "هوم ماربل - نظام الإدارة (Desktop)",
   "main": "main.js",
   "author": "Home Marble",
@@ -51,12 +51,21 @@
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
       "shortcutName": "هوم ماربل",
-      "artifactName": "HomeMarble-Setup-${version}-${arch}.${ext}",
+      "artifactName": "HomeMarble-Setup.${ext}",
       "language": "1025"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AHMED0122n2030h",
+        "repo": "homemarble-desktop",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
     "pe-library": "^2.0.3",
-    "resedit": "^3.1.1"
+    "resedit": "^3.1.1",
+    "electron-updater": "^6.1.7"
   }
 }
