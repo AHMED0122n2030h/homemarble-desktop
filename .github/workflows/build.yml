@@ -39,6 +39,6 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: HomeMarble Desktop ${{ github.ref_name }}
-          body: "Windows installers for هوم ماربل 5.6.31: 64-bit and 32-bit (Windows 7 SP1 through 11). Same app, same Supabase database. Unsigned, so SmartScreen warns on first run."
+          body: "Windows installers for هوم ماربل 5.6.32: 64-bit and 32-bit (Windows 7 SP1 through 11). Same site files as the live 5.6.32 build, including the new manager-only «مسح العمليات» screen. Same Supabase database. Unsigned, so SmartScreen warns on first run."
           files: dist/*.exe
           fail_on_unmatched_files: true
