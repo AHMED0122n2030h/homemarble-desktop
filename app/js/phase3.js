@@ -531,7 +531,7 @@
     const claim = `مرحباً هوم ماربل 🌷\nأرغب في الاستفادة من كوبون الخصم ${c.code} (${discTxt(c)} على ${scopeTxt(c)}).`;
     const wa = c.whatsapp_number ? waLink(c.whatsapp_number, claim) : null;
     const ml = c.contact_email ? `mailto:${c.contact_email}?subject=${encodeURIComponent("كوبون " + c.code)}&body=${encodeURIComponent(claim)}` : null;
-    b.innerHTML = `<div class="p3-coupon"><div class="hd">${window.logoSVG(120)}<div class="big">${esc(discTxt(c))}</div><div>خصم على ${esc(scopeTxt(c))}</div></div><div class="bd">
+    b.innerHTML = `<div class="p3-coupon"><div class="hd">${window.logoSVG(120, "light")}<div class="big">${esc(discTxt(c))}</div><div>خصم على ${esc(scopeTxt(c))}</div></div><div class="bd">
       <div><span class="code">${esc(c.code)}</span></div>${c.title ? `<b>${esc(c.title)}</b>` : ""}
       <div class="p2-muted">${c.valid ? `صالح ${c.valid_to ? "حتى " + dt(c.valid_to) : "بدون تاريخ انتهاء"}` : '<span style="color:var(--red)">هذا الكوبون منتهي الصلاحية أو غير مفعّل</span>'}</div>
       ${c.valid ? `<div id="p3-auto"></div>${wa ? `<a class="btn btn-success btn-block" target="_blank" rel="noopener" href="${wa}">${ic("chat", 18)} احصل على الخصم عبر واتساب</a>` : ""}${ml ? `<a class="btn btn-ghost btn-block" href="${ml}">${ic("mail", 18)} احصل على الخصم عبر البريد</a>` : ""}<a class="btn btn-primary btn-block" href="#/shop/${encodeURIComponent(c.code)}">${ic("store", 18)} استخدمه في المتجر الإلكتروني</a><button class="btn btn-line btn-block" data-p3-cpcopy>${ic("copy", 18)} نسخ الكود</button>` : `<a class="btn btn-primary btn-block" href="#/shop">تصفح المتجر</a>`}</div></div>`;
@@ -540,7 +540,7 @@
     if (target) { let n = 3; const box = b.querySelector("#p3-auto"); const tick = () => { if (!document.getElementById("p3-auto")) return; if (n <= 0) { location.href = target; return; } box.innerHTML = `<div class="p2-warn">سيتم تحويلك تلقائياً إلى ${c.auto_redirect === "email" ? "البريد" : "واتساب"} خلال ${n} ثوانٍ…</div>`; n--; setTimeout(tick, 1000); }; tick(); }
   }
   const PUBLIC = ["shop", "coupon"];
-  function publicShell(inner) { return `<div class="p3-shop"><div class="p3-shop-top">${window.logoSVG(110)}<h1>متجر هوم ماربل</h1><div class="sp"></div><a class="btn btn-ghost btn-sm" href="#/shop" style="background:rgba(255,255,255,.12);color:inherit">${ic("store", 16)} المتجر</a><button class="btn btn-ghost btn-sm" id="p3-login" style="background:rgba(255,255,255,.12);color:inherit">${ic("users", 16)} دخول الموظفين</button></div>${inner}</div>`; }
+  function publicShell(inner) { return `<div class="p3-shop"><div class="p3-shop-top">${window.logoSVG(110, "light")}<h1>متجر هوم ماربل</h1><div class="sp"></div><a class="btn btn-ghost btn-sm" href="#/shop" style="background:rgba(255,255,255,.12);color:inherit">${ic("store", 16)} المتجر</a><button class="btn btn-ghost btn-sm" id="p3-login" style="background:rgba(255,255,255,.12);color:inherit">${ic("users", 16)} دخول الموظفين</button></div>${inner}</div>`; }
   function renderPublic() {
     const [r, id] = location.hash.replace(/^#\/?/, "").split("/"); if (!PUBLIC.includes(r)) return false;
     C.app.innerHTML = publicShell(r === "shop" ? shopPage(decodeURIComponent(id || "")) : couponPage(decodeURIComponent(id || "")));

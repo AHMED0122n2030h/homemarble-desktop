@@ -307,7 +307,7 @@
     mode = mode || "in";
     app.innerHTML = `
     <div class="auth">
-      <div class="auth-side">${logoSVG(260)}<h1>هوم ماربل</h1><p>نظام إداري وتشغيلي متكامل للمعارض والمصنع والمبيعات — كل التحديثات تظهر لحظياً لجميع أصحاب الصلاحية.</p></div>
+      <div class="auth-side">${logoSVG(260, "light", true)}<h1>هوم ماربل</h1><p>نظام إداري وتشغيلي متكامل للمعارض والمصنع والمبيعات — كل التحديثات تظهر لحظياً لجميع أصحاب الصلاحية.</p></div>
       <div class="auth-form"><div class="auth-card">
         <h2>${mode === "in" ? "تسجيل الدخول" : mode === "up" ? "إنشاء حساب موظف" : "استعادة كلمة المرور"}</h2>
         <p class="sub">${mode === "reset" ? "أدخل بريدك وسنرسل لك رابط الاستعادة" : "مرحباً بك في نظام هوم ماربل"}</p>
@@ -456,7 +456,7 @@
     const al = alertsList();
     return `<div class="shell">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><div class="mark">${logoSVG(46)}</div><div><b>هوم ماربل</b><small>Home Marble</small></div></div>
+        <div class="brand"><div class="mark">${logoSVG(46, "light")}</div><div><b>هوم ماربل</b><small>Home Marble</small></div></div>
         <nav class="nav">${navItems().map((n) => n[0] === "sep" ? '<div class="sep"></div>' : `<a href="#/${n[0]}" class="${(n[0] === sub || (n[0] && n[0] === r && !n[0].includes("/"))) || (n[0] === "" && sub === "") ? "on" : ""}">${icon(n[2])}${n[1]}</a>`).join("")}</nav>
         <div class="side-foot">${XS("footer") || "المرحلة الأولى · الأساس والمبيعات"}</div>
       </aside>
