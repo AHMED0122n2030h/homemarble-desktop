@@ -21,12 +21,14 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build the single installer (both architectures)
-        run: npx electron-builder --win nsis --x64 --ia32 --config.win.signAndEditExecutable=true --publish never
+      - name: Build the x64 installer
+        run: npx electron-builder --win nsis --x64 '--config.nsis.artifactName=HomeMarble-Setup-x64.${ext}' --config.win.signAndEditExecutable=true --publish never
 
-      - name: Build the per-architecture installers
-        run: npx electron-builder --win nsis --x64 --config.nsis.artifactName="HomeMarble-Setup-x64.${ext}" --config.win.signAndEditExecutable=true --publish never
-      - run: npx electron-builder --win nsis --ia32 --config.nsis.artifactName="HomeMarble-Setup-ia32.${ext}" --config.win.signAndEditExecutable=true --publish never
+      - name: Build the ia32 installer
+        run: npx electron-builder --win nsis --ia32 '--config.nsis.artifactName=HomeMarble-Setup-ia32.${ext}' --config.win.signAndEditExecutable=true --publish never
+
+      - name: Build the combined installer (latest.yml points at HomeMarble-Setup.exe)
+        run: npx electron-builder --win nsis --x64 --ia32 --config.win.signAndEditExecutable=true --publish never
 
       - name: List artefacts
         run: dir dist
@@ -45,7 +47,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: HomeMarble Desktop ${{ github.ref_name }}
-          body: "HomeMarble Desktop ${{ github.ref_name }} — same site files as the live build. Permanent download names: HomeMarble-Setup.exe (both architectures), HomeMarble-Setup-x64.exe, HomeMarble-Setup-ia32.exe. Auto-update metadata: latest.yml. Unsigned, so SmartScreen warns on first run."
+          body: "HomeMarble Desktop ${{ github.ref_name }}. Same site files as the live build. Permanent download names: HomeMarble-Setup.exe (both architectures), HomeMarble-Setup-x64.exe, HomeMarble-Setup-ia32.exe. Auto-update metadata: latest.yml. Unsigned, so SmartScreen warns on first run."
           files: |
             dist/*.exe
             dist/latest.yml
