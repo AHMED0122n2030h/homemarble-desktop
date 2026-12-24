@@ -684,10 +684,10 @@
     return `<div class="page-head"><div><h1>${esc(c.name)}</h1><div class="sub">الملف الإلكتروني الموحد للعميل</div></div>
       <div class="filters">${canSell() ? `<button class="btn btn-ghost" data-act="edit-customer" data-id="${c.id}">${icon("edit", 18)} تعديل</button><button class="btn btn-primary" data-act="new-order" data-cust="${c.id}">${icon("plus", 18)} طلب جديد</button><button class="btn btn-line" data-act="new-doc:quote" data-cust="${c.id}">عرض سعر</button>` : ""}${isMgr() ? `<button class="btn btn-danger" data-act="del-customer" data-id="${c.id}">${icon("trash", 18)}</button>` : ""}</div></div>
       <div class="grid g-wide">
-        <div class="card"><div class="card-head"><h3>بيانات التواصل</h3></div><dl class="kv"><dt>نوع العميل</dt><dd><span class="badge ${c.customer_type === "company" ? "b-blue" : "b-gray"}">${c.customer_type === "company" ? "شركة" : "فرد"}</span></dd>${c.customer_type === "company" ? `<dt>الشخص المسؤول</dt><dd>${esc(c.contact_person) || "—"}</dd><dt>السجل التجاري</dt><dd dir="ltr" style="text-align:right">${esc(c.cr_no) || "—"}</dd><dt>الرقم الضريبي</dt><dd dir="ltr" style="text-align:right">${esc(c.tax_no) || "—"}</dd>` : ""}<dt>الجوال</dt><dd dir="ltr" style="text-align:right">${esc(c.phone) || "—"}</dd><dt>البريد</dt><dd>${esc(c.email) || "—"}</dd><dt>المدينة</dt><dd>${esc(c.city) || "—"}</dd><dt>العنوان</dt><dd>${esc(c.address) || "—"}</dd><dt>الفرع</dt><dd>${esc(branchName(c.branch_id))}</dd><dt>ملاحظات</dt><dd>${esc(c.notes) || "—"}</dd></dl></div>
+        <div class="card"><div class="card-head"><h3>بيانات التواصل</h3></div><dl class="kv"><dt>نوع العميل</dt><dd><span class="badge ${c.customer_type === "company" ? "b-blue" : "b-gray"}">${c.customer_type === "company" ? "شركة" : "فرد"}</span></dd>${c.customer_type === "company" ? `<dt>الشخص المسؤول</dt><dd>${esc(c.contact_person) || "—"}</dd><dt>السجل التجاري</dt><dd dir="ltr" style="text-align:right">${esc(c.cr_no) || "—"}</dd><dt>الرقم الضريبي</dt><dd dir="ltr" style="text-align:right">${esc(c.tax_no) || "—"}</dd>` : ""}<dt>الجوال</dt><dd dir="ltr" style="text-align:right">${esc(c.phone) || "—"}</dd><dt>البريد</dt><dd>${esc(c.email) || "—"}</dd><dt>المدينة</dt><dd>${esc(c.city) || "—"}</dd><dt>العنوان</dt><dd>${esc(c.address) || "—"}</dd><dt>الفرع</dt><dd>${esc(branchName(c.branch_id))}</dd><dt>ملاحظات</dt><dd>${esc(attClean(c.notes)) || "—"}</dd></dl></div>
         <div class="card"><div class="card-head"><h3>الملخص المالي</h3></div><dl class="kv"><dt>عدد الطلبات</dt><dd>${orders.length}</dd><dt>إجمالي القيمة</dt><dd>${money(total)} ر.س</dd><dt>المدفوع</dt><dd style="color:var(--green)">${money(paid)} ر.س</dd><dt>المتبقي</dt><dd style="color:var(--red)">${money(Math.max(0, total - paid))} ر.س</dd></dl></div>
       </div>
-      ${c.meta && Array.isArray(c.meta.attachments) && c.meta.attachments.length ? `<div class="card mt"><div class="card-head"><h3>مرفقات العميل (${c.meta.attachments.length})</h3></div><div class="filters">${c.meta.attachments.map((p, n) => `<button class="btn btn-line btn-sm" data-act="open-att" data-path="${esc(p)}">${icon("file", 16)} مرفق ${n + 1}</button>`).join("")}</div></div>` : ""}
+      ${attOf(c.notes).length ? `<div class="card mt"><div class="card-head"><h3>مرفقات العميل (${attOf(c.notes).length})</h3></div><div class="filters">${attOf(c.notes).map((p, n) => `<button class="btn btn-line btn-sm" data-act="open-att" data-path="${esc(p)}">${icon("file", 16)} مرفق ${n + 1}</button>`).join("")}</div></div>` : ""}
       <div class="card mt"><div class="tabbar">${tabs.map((t) => `<button data-ctab="${t[0]}" class="${tab === t[0] ? "on" : ""}">${t[1]}</button>`).join("")}</div>
         ${tab === "orders" ? ordersTable(orders, ["no", "type", "value", "status", "date"]) : docsTable(docs.filter((x) => x.kind === tab))}</div>${XS("customerSection", c)}`;
   }
@@ -910,11 +910,11 @@
       <div class="field"><label>العنوان</label><input class="input" name="address" value="${esc(c.address)}"></div>
       <div class="field"><label>الفرع</label><select class="input" name="branch_id">${branchOpts(c.branch_id)}</select></div>
       <div class="field"><label>المرفقات (صور وملفات — معاينة وحذف وأكثر من ملف)</label><input class="input" type="file" id="cu-att" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.dwg"><div id="cu-att-list" style="margin-top:8px"></div></div>
-      <div class="field"><label>ملاحظات</label><textarea class="input" name="notes">${esc(c.notes)}</textarea></div></form>`,
+      <div class="field"><label>ملاحظات</label><textarea class="input" name="notes">${esc(attClean(c.notes))}</textarea></div></form>`,
       `<button class="btn btn-primary" id="save">حفظ</button><button class="btn btn-line" data-close>إلغاء</button>`);
     const syncType = () => { const sel = ov.querySelector('#mf [name="customer_type"]:checked'); const co = !!sel && sel.value === "company"; ov.querySelectorAll(".co-only").forEach((e) => (e.style.display = co ? "" : "none")); $("#lb-name", ov).textContent = co ? "اسم الشركة *" : "اسم العميل *"; };
     ov.querySelectorAll('input[name="customer_type"]').forEach((e) => (e.onchange = syncType)); syncType();
-    const cmeta = Object.assign({}, c.meta || {}); if (!Array.isArray(cmeta.attachments)) cmeta.attachments = [];
+    const cmeta = { attachments: attOf(c.notes) };
     (function wireCuAtt() {
       const F = FILES(); const box = $("#cu-att-list", ov); const input = $("#cu-att", ov); if (!box || !input) return;
       const draw = () => {
@@ -928,11 +928,10 @@
     $("#save", ov).onclick = async () => {
       const f = $("#mf", ov); if (!f.reportValidity()) return;
       const v = formData(f);
-      v.meta = Object.assign({}, c.meta || {}, { attachments: cmeta.attachments || [] });
+      v.notes = attSet(v.notes, cmeta.attachments || []);
       if (v.customer_type !== "company") { v.contact_person = null; v.cr_no = null; v.tax_no = null; }
       const save = (val) => (c.id ? sb.from("customers").update(val).eq("id", c.id).select().single() : sb.from("customers").insert({ ...val, created_by: S.user.id }).select().single());
       let r = await save(v);
-      if (r.error && /meta/i.test(r.error.message || "")) { const v2 = Object.assign({}, v); delete v2.meta; r = await save(v2); if (!r.error) toast("تم حفظ البيانات — المرفقات تحتاج تشغيل تحديث قاعدة البيانات (عمود meta)", "err"); }
       if (r.error && /customer_type|contact_person|cr_no|tax_no/.test(r.error.message || "")) { toast("تنبيه: شغّل ملف 0004 في Supabase لحفظ نوع العميل", "err"); const { customer_type, contact_person, cr_no, tax_no, ...rest } = v; r = await save(rest); }
       if (r.error) return toast(errMsg(r.error), "err");
       closeModal(); toast("تم حفظ بيانات العميل", "ok"); await refresh(); location.hash = "#/customer/" + r.data.id;
@@ -982,6 +981,10 @@
     const n = parseFloat(s);
     return isFinite(n) ? n : 0;
   };
+  /* v5.6.53: مرفقات العميل بدون تغيير في قاعدة البيانات — بتتخزن كعلامة مخفية جوه حقل الملاحظات */
+  const attOf = (notes) => { const m = String(notes || "").match(/\[\[hmfiles:(\[.*?\])\]\]/); try { const a = m ? JSON.parse(m[1]) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const attClean = (notes) => String(notes || "").replace(/\n?\[\[hmfiles:\[.*?\]\]\]/g, "").trim();
+  const attSet = (notes, arr) => { const clean = attClean(notes); return (arr && arr.length) ? clean + (clean ? "\n" : "") + "[[hmfiles:" + JSON.stringify(arr) + "]]" : clean; };
   const itemTotal = (i) => (i && i.total_manual != null && i.total_manual !== "" ? num(i.total_manual) : num(i.qty) * num(i.price)); /* v5.6.41: الإجمالي = الكمية × السعر تلقائياً، ويمكن كتابة رقم يدوي بدلاً منه — بدون أي حساب مقاس أو مساحة */
   const CT_FIELDS = [["material", "نوع الخامة / الرخام"], ["color", "اللون"], ["thickness", "السماكة"], ["finish", "التشطيب"], ["dimensions", "الأبعاد / المقاسات"], ["area", "المساحة الإجمالية (م²)"], ["delivery", "مدة التنفيذ / موعد التسليم"], ["install", "ملاحظات التركيب"]];
   const CT_TERMS = `أولاً: الرخام
