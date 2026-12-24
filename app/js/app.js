@@ -687,6 +687,7 @@
         <div class="card"><div class="card-head"><h3>بيانات التواصل</h3></div><dl class="kv"><dt>نوع العميل</dt><dd><span class="badge ${c.customer_type === "company" ? "b-blue" : "b-gray"}">${c.customer_type === "company" ? "شركة" : "فرد"}</span></dd>${c.customer_type === "company" ? `<dt>الشخص المسؤول</dt><dd>${esc(c.contact_person) || "—"}</dd><dt>السجل التجاري</dt><dd dir="ltr" style="text-align:right">${esc(c.cr_no) || "—"}</dd><dt>الرقم الضريبي</dt><dd dir="ltr" style="text-align:right">${esc(c.tax_no) || "—"}</dd>` : ""}<dt>الجوال</dt><dd dir="ltr" style="text-align:right">${esc(c.phone) || "—"}</dd><dt>البريد</dt><dd>${esc(c.email) || "—"}</dd><dt>المدينة</dt><dd>${esc(c.city) || "—"}</dd><dt>العنوان</dt><dd>${esc(c.address) || "—"}</dd><dt>الفرع</dt><dd>${esc(branchName(c.branch_id))}</dd><dt>ملاحظات</dt><dd>${esc(c.notes) || "—"}</dd></dl></div>
         <div class="card"><div class="card-head"><h3>الملخص المالي</h3></div><dl class="kv"><dt>عدد الطلبات</dt><dd>${orders.length}</dd><dt>إجمالي القيمة</dt><dd>${money(total)} ر.س</dd><dt>المدفوع</dt><dd style="color:var(--green)">${money(paid)} ر.س</dd><dt>المتبقي</dt><dd style="color:var(--red)">${money(Math.max(0, total - paid))} ر.س</dd></dl></div>
       </div>
+      ${c.meta && Array.isArray(c.meta.attachments) && c.meta.attachments.length ? `<div class="card mt"><div class="card-head"><h3>مرفقات العميل (${c.meta.attachments.length})</h3></div><div class="filters">${c.meta.attachments.map((p, n) => `<button class="btn btn-line btn-sm" data-act="open-att" data-path="${esc(p)}">${icon("file", 16)} مرفق ${n + 1}</button>`).join("")}</div></div>` : ""}
       <div class="card mt"><div class="tabbar">${tabs.map((t) => `<button data-ctab="${t[0]}" class="${tab === t[0] ? "on" : ""}">${t[1]}</button>`).join("")}</div>
         ${tab === "orders" ? ordersTable(orders, ["no", "type", "value", "status", "date"]) : docsTable(docs.filter((x) => x.kind === tab))}</div>${XS("customerSection", c)}`;
   }
@@ -908,16 +909,30 @@
       <div class="field"><label>المدينة</label><input class="input" name="city" value="${esc(c.city)}"></div></div>
       <div class="field"><label>العنوان</label><input class="input" name="address" value="${esc(c.address)}"></div>
       <div class="field"><label>الفرع</label><select class="input" name="branch_id">${branchOpts(c.branch_id)}</select></div>
+      <div class="field"><label>المرفقات (صور وملفات — معاينة وحذف وأكثر من ملف)</label><input class="input" type="file" id="cu-att" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.dwg"><div id="cu-att-list" style="margin-top:8px"></div></div>
       <div class="field"><label>ملاحظات</label><textarea class="input" name="notes">${esc(c.notes)}</textarea></div></form>`,
       `<button class="btn btn-primary" id="save">حفظ</button><button class="btn btn-line" data-close>إلغاء</button>`);
     const syncType = () => { const sel = ov.querySelector('#mf [name="customer_type"]:checked'); const co = !!sel && sel.value === "company"; ov.querySelectorAll(".co-only").forEach((e) => (e.style.display = co ? "" : "none")); $("#lb-name", ov).textContent = co ? "اسم الشركة *" : "اسم العميل *"; };
     ov.querySelectorAll('input[name="customer_type"]').forEach((e) => (e.onchange = syncType)); syncType();
+    const cmeta = Object.assign({}, c.meta || {}); if (!Array.isArray(cmeta.attachments)) cmeta.attachments = [];
+    (function wireCuAtt() {
+      const F = FILES(); const box = $("#cu-att-list", ov); const input = $("#cu-att", ov); if (!box || !input) return;
+      const draw = () => {
+        box.innerHTML = F ? F.photos(cmeta.attachments, "cu-att-del") : '<div class="p2-muted">الرفع غير متاح</div>';
+        if (F) F.hydratePhotos(box);
+        box.querySelectorAll("[data-act='cu-att-del']").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); cmeta.attachments = cmeta.attachments.filter((p) => p !== b.dataset.path); draw(); }));
+      };
+      input.onchange = async (e) => { if (!F) return toast("الرفع غير متاح", "err"); const paths = await F.upload(e.target.files, "customers"); cmeta.attachments = cmeta.attachments.concat(paths); e.target.value = ""; draw(); };
+      draw();
+    })();
     $("#save", ov).onclick = async () => {
       const f = $("#mf", ov); if (!f.reportValidity()) return;
       const v = formData(f);
+      v.meta = Object.assign({}, c.meta || {}, { attachments: cmeta.attachments || [] });
       if (v.customer_type !== "company") { v.contact_person = null; v.cr_no = null; v.tax_no = null; }
       const save = (val) => (c.id ? sb.from("customers").update(val).eq("id", c.id).select().single() : sb.from("customers").insert({ ...val, created_by: S.user.id }).select().single());
       let r = await save(v);
+      if (r.error && /meta/i.test(r.error.message || "")) { const v2 = Object.assign({}, v); delete v2.meta; r = await save(v2); if (!r.error) toast("تم حفظ البيانات — المرفقات تحتاج تشغيل تحديث قاعدة البيانات (عمود meta)", "err"); }
       if (r.error && /customer_type|contact_person|cr_no|tax_no/.test(r.error.message || "")) { toast("تنبيه: شغّل ملف 0004 في Supabase لحفظ نوع العميل", "err"); const { customer_type, contact_person, cr_no, tax_no, ...rest } = v; r = await save(rest); }
       if (r.error) return toast(errMsg(r.error), "err");
       closeModal(); toast("تم حفظ بيانات العميل", "ok"); await refresh(); location.hash = "#/customer/" + r.data.id;
@@ -1217,8 +1232,40 @@
     const sum = () => { let t = items.reduce((a, i) => a + itemTotal(i), 0); if (kind === "quote") { const disc = Number(($("#qt-disc", ov) || { value: 0 }).value || 0); t = Math.max(0, t - disc); if ($("#qt-vat", ov) && $("#qt-vat", ov).checked) t = t * 1.15; } else if (kind === "invoice") { const sel = $("[name=order_id]", ov); const oid = sel ? sel.value : (x.order_id || ""); const oo = oid ? S.orders.find((y) => y.id === oid) : null; const base = t > 0 ? t : (oo ? Number(oo.total_value || 0) : 0); const vatOff = !!(x && x.meta && x.meta.vat === false); t = vatOff ? base : base * (1 + VAT_RATE); t = Math.round(t * 100) / 100; } $("[name=amount]", ov).value = t.toFixed(2); };
     const drawItems = () => {
       const tb = $("#items", ov); if (!tb) return;
-      tb.innerHTML = items.map((i, n) => { const iv = i.inventory_item_id && stk ? stockList.find((z) => z.id === i.inventory_item_id) : null; return `<tr><td style="text-align:center;font-weight:700">${n + 1}</td><td dir="ltr" style="text-align:center;white-space:nowrap;font-size:12.5px">${esc((iv && iv.sku) || i.sku || "—")}</td><td><input class="input" data-i="${n}" data-k="name" list="hm-items-dl" value="${esc(i.name)}" placeholder="اسم الصنف — أو اختر من المخزن" style="min-width:140px;width:100%;padding:6px 8px;box-sizing:border-box"></td><td><select class="input" data-i="${n}" data-k="sale_type" style="width:100%;min-width:0;padding:6px 2px;box-sizing:border-box;font-size:12.5px"><option value="piece" ${i.sale_type !== "meter" && i.sale_type !== "sqm" ? "selected" : ""}>قطعة</option><option value="sqm" ${i.sale_type === "sqm" ? "selected" : ""}>متر مربع</option><option value="meter" ${i.sale_type === "meter" ? "selected" : ""}>متر طولي</option></select></td><td style="font-size:12.5px;white-space:nowrap">${esc((iv && iv.location) || "—")}</td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="qty" value="${i.qty}" style="width:100%;min-width:0;text-align:center;padding:6px 2px;box-sizing:border-box"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="price" value="${i.price}" title="سعر الوحدة" style="width:100%;min-width:0;text-align:center;padding:6px 2px;box-sizing:border-box"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="total_manual" value="${i.total_manual != null && i.total_manual !== "" ? Number(i.total_manual).toFixed(2) : Number(itemTotal(i)).toFixed(2)}" title="يُحسب تلقائياً: الكمية × السعر — اكتب رقماً لتغييره" style="width:100%;min-width:0;font-weight:700;padding:6px 2px;box-sizing:border-box"></td><td><button type="button" class="btn btn-danger btn-sm" data-rm="${n}">×</button></td></tr>`; }).join("") + `<datalist id="hm-items-dl">${stockList.map((z) => `<option value="${esc(z.name)}">${esc((z.sku ? z.sku + " — " : "") + (z.location || ""))}</option>`).join("")}</datalist>`;
+      try { hideSug(); } catch (e) {}
+      tb.innerHTML = items.map((i, n) => { const iv = i.inventory_item_id && stk ? stockList.find((z) => z.id === i.inventory_item_id) : null; return `<tr><td style="text-align:center;font-weight:700">${n + 1}</td><td dir="ltr" style="text-align:center;white-space:nowrap;font-size:12.5px">${esc((iv && iv.sku) || i.sku || "—")}</td><td><input class="input" data-i="${n}" data-k="name" value="${esc(i.name)}" placeholder="اكتب أو اختر الصنف" autocomplete="off" style="min-width:140px;width:100%;padding:6px 8px;box-sizing:border-box"></td><td><select class="input" data-i="${n}" data-k="sale_type" style="width:100%;min-width:0;padding:6px 2px;box-sizing:border-box;font-size:12.5px"><option value="piece" ${i.sale_type !== "meter" && i.sale_type !== "sqm" ? "selected" : ""}>قطعة</option><option value="sqm" ${i.sale_type === "sqm" ? "selected" : ""}>متر مربع</option><option value="meter" ${i.sale_type === "meter" ? "selected" : ""}>متر طولي</option></select></td><td style="font-size:12.5px;white-space:nowrap">${esc((iv && iv.location) || "—")}</td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="qty" value="${i.qty}" style="width:100%;min-width:0;text-align:center;padding:6px 2px;box-sizing:border-box"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="price" value="${i.price}" title="سعر الوحدة" style="width:100%;min-width:0;text-align:center;padding:6px 2px;box-sizing:border-box"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="total_manual" value="${i.total_manual != null && i.total_manual !== "" ? Number(i.total_manual).toFixed(2) : Number(itemTotal(i)).toFixed(2)}" title="يُحسب تلقائياً: الكمية × السعر — اكتب رقماً لتغييره" style="width:100%;min-width:0;font-weight:700;padding:6px 2px;box-sizing:border-box"></td><td><button type="button" class="btn btn-danger btn-sm" data-rm="${n}">×</button></td></tr>`; }).join("");
       sum();
+    };
+    /* v5.6.49: اقتراحات البند من المخزن + الأصناف المستخدمة قبل كده في المستندات */
+    const itemIndex = () => { const out = []; const seen = new Set(); stockList.forEach((z) => { const k = String(z.name || "").trim(); if (!k || seen.has(k)) return; seen.add(k); out.push({ name: k, sku: z.sku || "", loc: z.location || "", price: Number(z.sale_price || 0), id: z.id, type: stk.saleOf(z) }); }); (S.documents || []).forEach((d0) => (d0.items || []).forEach((it) => { const k = String(it.name || "").trim(); if (!k || seen.has(k)) return; seen.add(k); out.push({ name: k, sku: it.sku || "", loc: "", price: Number(it.price || 0), id: it.inventory_item_id || "", type: it.sale_type || "piece" }); })); return out; };
+    let sugEl = null;
+    const hideSug = () => { if (sugEl) sugEl.style.display = "none"; };
+    const showSug = (n, term) => {
+      const inp = ov.querySelector(`#items [data-i="${n}"][data-k="name"]`); if (!inp) return;
+      const t = String(term || "").trim().toLowerCase();
+      const hits = itemIndex().filter((o) => !t || o.name.toLowerCase().indexOf(t) >= 0).slice(0, 12);
+      if (!hits.length) { hideSug(); return; }
+      if (!sugEl) {
+        sugEl = document.createElement("div"); sugEl.setAttribute("data-hm-sug", "1");
+        sugEl.style.cssText = "position:fixed;z-index:99999;background:#fff;border:1px solid #e6dcdb;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.18);max-height:240px;overflow:auto;display:none";
+        document.body.appendChild(sugEl);
+        sugEl.addEventListener("mousedown", (e) => {
+          const p = e.target.closest("[data-pick]"); if (!p) return; e.preventDefault();
+          const hit = (sugEl._hits || [])[+p.dataset.pick]; if (!hit) return;
+          const it = items[sugEl._n]; it.name = hit.name; it.inventory_item_id = hit.id || ""; it.sku = hit.sku || "";
+          if (hit.type) it.sale_type = hit.type;
+          if (!Number(it.price) && hit.price) it.price = hit.price;
+          hideSug(); drawItems();
+        });
+        window.addEventListener("scroll", hideSug, true);
+      }
+      sugEl._hits = hits; sugEl._n = n;
+      const r = inp.getBoundingClientRect(); const w = Math.max(240, Math.round(r.width));
+      sugEl.style.width = w + "px";
+      sugEl.style.left = Math.max(8, Math.min(Math.round(r.left), window.innerWidth - w - 8)) + "px";
+      sugEl.style.top = Math.round(r.bottom + 4) + "px";
+      sugEl.innerHTML = hits.map((o, k) => `<div class="cpick-item" data-pick="${k}"><b>${esc(o.name)}</b><span style="font-size:11.5px;color:var(--muted);white-space:nowrap">${esc([o.sku, o.loc, o.price ? money(o.price) : ""].filter(Boolean).join(" · ") || "بند حر")}</span></div>`).join("");
+      sugEl.style.display = "block";
     };
     const newItem = () => ({ name: "", size: "", qty: 1, price: 0, sale_type: "piece", inventory_item_id: "" });
     const autoFill = () => {
@@ -1239,7 +1286,7 @@
       drawItems();
       $("#additem", ov).onclick = () => { items.push(newItem()); drawItems(); };
       const tb = $("#items", ov);
-      tb.addEventListener("input", (e) => { const t = e.target; if (t.dataset.i == null || t.dataset.k === "inventory_item_id") return; const it = items[t.dataset.i]; it[t.dataset.k] = ["qty", "price", "total_manual"].includes(t.dataset.k) ? Math.max(0, Number(t.value) || 0) : t.value; if (t.dataset.k === "qty" || t.dataset.k === "price") { it.total_manual = null; const ti = tb.querySelector(`[data-i="${t.dataset.i}"][data-k="total_manual"]`); if (ti) ti.value = Number(itemTotal(it)).toFixed(2); } if (t.dataset.k === "qty") { const av = tb.querySelector(`[data-av="${t.dataset.i}"]`); if (av) av.innerHTML = availTxt(it); } sum(); });
+      tb.addEventListener("input", (e) => { const t = e.target; if (t.dataset.i == null || t.dataset.k === "inventory_item_id") return; const it = items[t.dataset.i]; it[t.dataset.k] = ["qty", "price", "total_manual"].includes(t.dataset.k) ? Math.max(0, Number(t.value) || 0) : t.value; if (t.dataset.k === "qty" || t.dataset.k === "price") { it.total_manual = null; const ti = tb.querySelector(`[data-i="${t.dataset.i}"][data-k="total_manual"]`); if (ti) ti.value = Number(itemTotal(it)).toFixed(2); } if (t.dataset.k === "qty") { const av = tb.querySelector(`[data-av="${t.dataset.i}"]`); if (av) av.innerHTML = availTxt(it); } if (t.dataset.k === "name") showSug(t.dataset.i, t.value); sum(); });
       tb.addEventListener("change", (e) => { const t = e.target; if (t.dataset.i == null) return; const it = items[t.dataset.i];
         if (t.dataset.k === "sale_type") { it.sale_type = t.value; return; }
         if (t.dataset.k === "name") { const hit = stockList.find((z) => String(z.name || "").trim() === String(t.value || "").trim()); it.inventory_item_id = hit ? hit.id : ""; it.sku = hit ? (hit.sku || "") : ""; if (hit) { it.sale_type = stk.saleOf(hit); if (!Number(it.price) && Number(hit.sale_price)) it.price = Number(hit.sale_price); } drawItems(); return; }
@@ -1248,6 +1295,8 @@
         if (inv) { it.name = inv.name; it.sale_type = stk.saleOf(inv); if (Number(inv.sale_price)) it.price = Number(inv.sale_price); }
         drawItems(); });
       tb.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) { items.splice(+b.dataset.rm, 1); if (!items.length) items.push(newItem()); drawItems(); } });
+      tb.addEventListener("focusin", (e) => { if (e.target.dataset && e.target.dataset.k === "name") showSug(e.target.dataset.i, e.target.value); });
+      tb.addEventListener("focusout", (e) => { if (!e.target.dataset || e.target.dataset.k !== "name") return; setTimeout(hideSug, 180); });
     }
     (function wireAtt() {
       const F = FILES(); const box = $("#doc-att-list", ov); const input = $("#doc-att", ov); if (!box || !input) return;
