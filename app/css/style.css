@@ -218,7 +218,7 @@ tbody tr.click:hover{background:#fcf8f8}
 td.p2-actions{white-space:nowrap}
 tr.p2-low td{background:#fff6f6}
 .p2-checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding:12px;background:var(--bg);border-radius:10px}
-.modal.modal-wide{max-width:900px}
+.modal.modal-wide{max-width:1040px}
 
 /* لوحة المصنع (Kanban) */
 .p2-board{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
@@ -359,3 +359,24 @@ tr.ex-unread td{font-weight:700;background:var(--yellow-bg)}
 .hmc-scroll{overflow:auto;border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff}.hmc-scroll .hmc{min-width:900px}
 .hmc-preview .p2-ph{width:150px;height:110px}
 @media print{.hmc-preview{box-shadow:none}}
+
+/* اختيار العميل بالبحث داخل نماذج المستندات */
+.cpick-list{margin-top:6px;border:1px solid #e6dcdb;border-radius:10px;max-height:190px;overflow:auto;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.06)}
+.cpick-item{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;cursor:pointer;border-bottom:1px solid #f1e9e8;font-size:14px}
+.cpick-item:last-child{border-bottom:0}
+.cpick-item:hover{background:#faf2f1}
+
+/* v5.6.38 — توسيع حقول الاختيار والقوائم لقراءة البيانات كاملة بدون قص */
+select.input{min-width:180px}
+.items-tbl select.input{min-width:140px}
+.items-tbl .input{min-width:0}
+.filters .input,.filters select.input{min-width:190px}
+.modal select.input{min-width:200px}
+.grid2 select.input,.grid2 .input{min-width:0}
+.ex-drop,.ex-bigpass{min-width:0}
+@media (max-width:820px){
+  select.input{min-width:150px}
+  .items-tbl select.input{min-width:200px}
+  .filters .input,.filters select.input{min-width:150px}
+  .modal select.input{min-width:150px}
+}
