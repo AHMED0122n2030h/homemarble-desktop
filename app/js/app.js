@@ -744,7 +744,7 @@
     return `<div class="page-head"><div><h1>${DOC[x.kind][0]} #${x.doc_no}</h1><div class="sub"><a href="#/customer/${c.id}">${esc(c.name)}</a>${o ? ` · <a href="#/order/${o.id}">طلب #${o.order_no}</a>` : ""} · ${dbadge(x.status)}</div></div>
       <div class="filters"><button class="btn btn-primary" data-act="print" data-id="${x.id}">${icon("print", 18)} طباعة / PDF</button>${canSell() ? `<button class="btn btn-ghost" data-act="edit-doc" data-id="${x.id}">${icon("edit", 18)} تعديل</button>` : ""}${isMgr() ? `<button class="btn btn-danger" data-act="del-doc" data-id="${x.id}">${icon("trash", 18)}</button>` : ""}</div></div>
       <div class="card"><dl class="kv"><dt>العنوان</dt><dd>${esc(x.title)}</dd><dt>المبلغ</dt><dd>${money(x.amount)} ر.س</dd>${x.kind === "invoice" && (S.orders.find((y) => y.id === x.order_id)) ? (() => { const oo = S.orders.find((y) => y.id === x.order_id); const tt = orderTotals(oo); return `<dt>قيمة الطلب بدون ضريبة</dt><dd>${money(tt.base)} ر.س</dd><dt>ضريبة القيمة المضافة 15%</dt><dd>${money(tt.vat)} ر.س</dd><dt>المدفوع مقدماً</dt><dd style="color:var(--green)">${money(tt.paid)} ر.س</dd><dt>المتبقي</dt><dd style="color:var(--red)">${money(Math.max(0, Number(x.amount || 0) - tt.paid))} ر.س</dd>`; })() : ""}${x.scheduled_date ? `<dt>الموعد</dt><dd>${d(x.scheduled_date)}</dd>` : ""}<dt>التفاصيل</dt><dd style="white-space:pre-wrap">${esc(x.details) || "—"}</dd><dt>التاريخ</dt><dd>${d(x.created_at)}</dd></dl>
-      ${x.kind === "contract" ? "" : items.length ? `<div class="tbl-wrap mt"><table><thead><tr><th>البند</th><th>النوع</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}</td><td>${i.sale_type === "meter" ? "بالمتر" : i.sale_type === "piece" ? "بالقطعة" : "—"}</td><td>${esc(i.qty)}</td><td>${money(i.price)}</td><td>${money(i.qty * i.price)}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>
+      ${x.meta && x.meta.attachments && x.meta.attachments.length ? `<div class="card mt"><div class="card-head"><h3>المرفقات (${x.meta.attachments.length})</h3></div><div class="filters">${x.meta.attachments.map((p, n) => `<button class="btn btn-line btn-sm" data-act="open-att" data-path="${esc(p)}">${icon("file", 16)} مرفق ${n + 1}</button>`).join("")}</div></div>` : ""}${x.kind === "contract" ? "" : items.length ? `<div class="tbl-wrap mt"><table><thead><tr><th>البند</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(unitLbl(i) || "قطعة")}</td><td>${esc(i.qty)}</td><td>${money(i.price)}</td><td>${money(itemTotal(i))}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>
       ${x.kind === "contract" ? `<div class="card mt hmc-preview"><div class="card-head"><h3>معاينة العقد الموحد (أفقي)</h3></div><div class="hmc-scroll">${contractHtml(x)}</div></div>` : ""}${XS("docSection", x)}`;
   }
 
@@ -940,7 +940,8 @@
     if (!o.id) tv.addEventListener("input", () => (dep.value = (Number(tv.value) * 0.5).toFixed(2)));
     $("#save", ov).onclick = async () => {
       const f = $("#mf", ov); if (!f.reportValidity()) return;
-      const v = formData(f); if (!v.customer_id) return toast("اختر العميل أولاً", "err");
+      const v = formData(f);
+      if (!v.customer_id) return toast("اختر العميل أولاً", "err");
       if (Number(v.total_value || 0) < 0 || Number(v.required_deposit || 0) < 0) return toast("القيم لا تكون بالسالب", "err");
       if (Number(v.required_deposit || 0) > Number(v.total_value || 0)) return toast("الدفعة المقدمة أكبر من قيمة الطلب", "err");
       const r = o.id ? await sb.from("orders").update(v).eq("id", o.id).select().single() : await sb.from("orders").insert({ ...v, created_by: S.user.id }).select().single();
@@ -952,9 +953,9 @@
   // ======================= v5.4: المستندات (عرض سعر مرتبط بالمخزن + عقد موحد أفقي) =======================
   const FILES = () => window.HM_FILES || null;
   const STOCK = () => window.HM_STOCK || null;
-  const SALE_LBL = { piece: "قطعة", meter: "متر", sqm: "متر مربع" };
+  const SALE_LBL = { piece: "قطعة", meter: "متر طولي", sqm: "متر مربع" };
   const unitLbl = (i) => (i && i.sale_type ? SALE_LBL[i.sale_type] || "" : "");
-  const itemTotal = (i) => Number(i.qty || 0) * Number(i.price || 0);
+  const itemTotal = (i) => (i && i.total_manual != null && i.total_manual !== "" ? Number(i.total_manual) : Number(i.qty || 0) * Number(i.price || 0)); /* v5.6.41: الإجمالي = الكمية × السعر تلقائياً، ويمكن كتابة رقم يدوي بدلاً منه — بدون أي حساب مقاس أو مساحة */
   const CT_FIELDS = [["material", "نوع الخامة / الرخام"], ["color", "اللون"], ["thickness", "السماكة"], ["finish", "التشطيب"], ["dimensions", "الأبعاد / المقاسات"], ["area", "المساحة الإجمالية (م²)"], ["delivery", "مدة التنفيذ / موعد التسليم"], ["install", "ملاحظات التركيب"]];
   const CT_TERMS = `أولاً: الرخام
 1. يبدأ التصنيع بعد اعتماد هذا العقد.
@@ -1055,7 +1056,7 @@
     const head = `<div class="hm5-head"><div class="hm5-dl"><span>اليوم: ${new Date(x.created_at || Date.now()).toLocaleDateString("ar-SA-u-ca-gregory", { weekday: "long" })}</span><span>التاريخ: ${d(x.created_at || new Date())}</span></div>
       <div class="hm5-brand"><b>Home Marble</b><small>هوم ماربل</small></div>${logoSVG(110)}</div><div class="hm5-title">اتفاقية عمـــل</div>`;
     const pgNum = (n) => `<div class="hm5-pgnum">${n} / 5</div>`;
-    const subtotal = items.reduce((a2, i) => a2 + itemTotal(i), 0);
+    const subtotal = (x.meta && x.meta.totals && x.meta.totals.sub != null) ? Number(x.meta.totals.sub) : items.reduce((a2, i) => a2 + itemTotal(i), 0); const ct = quoteTotals(x);
     // صفحة 1: بيانات العميل وبيانات الموظف مدخل الطلب
     const p1 = `<div class="hm5-pg">${head}
       <div class="hm5-box"><h4>موضوع الاتفاقيه</h4><div class="bd" style="font-weight:800">${esc(x.title || "")}</div></div>
@@ -1077,8 +1078,8 @@
       <div class="hm5-note">لن يتم تحديد موعد التركيب إلا بعد سداد المبلغ المتبقي بالكامل</div>
       ${m.payment_terms ? `<div class="hm5-terms"><b>شروط الدفع:</b> ${esc(m.payment_terms)}</div>` : ""}
       <h3 style="color:#7e1416;margin:16px 0 4px">مكان عرض السعر</h3>
-      ${items.length ? `<table class="hm5-it"><thead><tr><th>م</th><th>رمز الصنف</th><th>اسم الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${items.map((i, n2) => { const inv = i.inventory_item_id && STOCK() ? STOCK().list().find((z) => z.id === i.inventory_item_id) : null; return `<tr><td>${n2 + 1}</td><td>${esc(inv && inv.sku || "—")}</td><td>${esc(i.name)}</td><td>${esc(i.qty)} ${esc(unitLbl(i))}</td><td>${money(i.price)}</td><td>${money(itemTotal(i))}</td></tr>`; }).join("")}</tbody></table>` : `<div class="hm5-none">لا توجد بنود</div>`}
-      <div class="hm5-tot"><div><span>الإجمالي قبل الخصم</span><b>${money(subtotal)} ر.س</b></div><div><span>الخصم</span><b>0.00 ر.س</b></div><div><span>الإجمالي غير شامل ضريبة القيمة المضافة</span><b>${money(subtotal)} ر.س</b></div><div><span>قيمة العقد الإجمالية</span><b>${money(total)} ر.س</b></div></div>
+      ${items.length ? `<table class="hm5-it"><thead><tr><th>م</th><th>رمز الصنف</th><th>اسم الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${items.map((i, n2) => { const inv = i.inventory_item_id && STOCK() ? STOCK().list().find((z) => z.id === i.inventory_item_id) : null; return `<tr><td>${n2 + 1}</td><td>${esc(inv && inv.sku || "—")}</td><td>${esc(i.name)}</td><td>${esc(unitLbl(i) || "قطعة")}</td><td>${esc(i.qty)}</td><td>${money(i.price)}</td><td>${money(itemTotal(i))}</td></tr>`; }).join("")}</tbody></table>` : `<div class="hm5-none">لا توجد بنود</div>`}
+      <div class="hm5-tot"><div><span>الإجمالي قبل الخصم</span><b>${money(ct.sub)} ر.س</b></div><div><span>الخصم</span><b>${money(ct.disc)} ر.س</b></div><div><span>الإجمالي غير شامل ضريبة القيمة المضافة</span><b>${money(ct.net)} ر.س</b></div><div><span>قيمة العقد الإجمالية</span><b>${money(total)} ر.س</b></div></div>
       <div class="hm5-words">المبلغ كتابةً: ${esc(tafqeet(total))}</div>
       ${pgNum(2)}</div>`;
     // صفحة 3: مقاسات التصميم
@@ -1116,7 +1117,7 @@
     const withDate = ["measurement", "sample"].includes(kind);
     const isContract = kind === "contract";
     const meta0 = x.meta || {};
-    const meta = { design_images: (meta0.design_images || []).slice(), drawing_images: (meta0.drawing_images || []).slice(), fields: Object.assign({}, meta0.fields || {}), deposit: meta0.deposit, payment_terms: meta0.payment_terms || "" };
+    const meta = { design_images: (meta0.design_images || []).slice(), drawing_images: (meta0.drawing_images || []).slice(), attachments: (meta0.attachments || []).slice(), fields: Object.assign({}, meta0.fields || {}), deposit: meta0.deposit, payment_terms: meta0.payment_terms || "" };
     const orderOpts = () => `<option value="">— بدون —</option>` + S.orders.filter((o) => o.customer_id === $("[name=customer_id]", ov).value).map((o) => `<option value="${o.id}" ${x.order_id === o.id ? "selected" : ""}>#${o.order_no} — ${esc(o.work_type)}</option>`).join("");
     const stk = STOCK(); const stockList = stk ? stk.list() : [];
     const receiptTitle = () => {
@@ -1137,28 +1138,89 @@
       <div class="grid2"><div class="field"><label>يمثل العقد (ممثل المبيعات)</label><input class="input" data-cf="rep_name" value="${esc(meta.fields.rep_name || (isNew && S.profile ? S.profile.full_name : "") || "")}"></div><div class="field"><label>موقع العميل</label><input class="input" data-cf="location" value="${esc(meta.fields.location || "")}"></div></div>
       <div class="grid2"><div class="field"><label>الدفعة المقدمة (ر.س)</label><input class="input" type="number" step="0.01" id="ct-dep" value="${meta.deposit != null && meta.deposit !== "" ? esc(meta.deposit) : ""}" placeholder="تؤخذ من الطلب تلقائياً"></div><div class="field"><label>شروط الدفع</label><input class="input" id="ct-pay" value="${esc(meta.payment_terms)}" placeholder="مثال: 50% مقدم، 30% عند التصنيع، 20% عند التسليم"></div></div>` : "";
     const ov = modal(`${x.id ? "تعديل" : "إنشاء"} ${DOC[kind][0]}`, `<form id="mf" onsubmit="return false">
-      <div class="grid2"><div class="field"><label>العميل *</label><select class="input" name="customer_id" required>${custOpts(x.customer_id)}</select></div>
+      <div class="grid2"><div class="field"><label>العميل *</label>
+        <div data-cpick>
+          <input type="hidden" name="customer_id" value="${x.customer_id || ""}">
+          <input class="input" data-cp="q" autocomplete="off" placeholder="ابحث بالاسم أو رقم الجوال…" value="${x.customer_id && cust(x.customer_id) ? esc(cust(x.customer_id).name + (cust(x.customer_id).phone ? " — " + cust(x.customer_id).phone : "")) : ""}">
+          <div data-cp="list" class="cpick-list" style="display:none"></div>
+          <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-line btn-sm" data-cp="new">+ عميل جديد بالاسم والجوال</button>
+            <span data-cp="chosen" style="font-size:12.5px;color:var(--muted)">${x.customer_id && cust(x.customer_id) ? "مختار: " + esc(cust(x.customer_id).name) : "لم يتم اختيار عميل"}</span>
+          </div>
+          <div data-cp="form" style="display:none;margin-top:6px" class="grid2">
+            <input class="input" data-cp="name" placeholder="اسم العميل">
+            <input class="input" data-cp="phone" placeholder="رقم الجوال" dir="ltr">
+            <div style="grid-column:1/-1"><button type="button" class="btn btn-primary btn-sm" data-cp="save">إضافة واختيار</button></div>
+          </div>
+        </div>
+      </div>
       <div class="field"><label>الطلب المرتبط</label><select class="input" name="order_id"></select></div></div>
-      <div class="field"><label>العنوان *</label><input class="input" name="title" required value="${esc(x.title || defTitle)}"></div>
-      ${withItems ? `<label style="font-size:13px;font-weight:700;color:var(--brand-dark)">البنود ${kind === "quote" ? "— اختر الصنف من المخزن ليُسحب سعره ونوع بيعه ويظهر المتاح" : ""}</label><div class="tbl-wrap items-tbl" style="margin:6px 0 10px"><table><thead><tr><th style="min-width:150px">من المخزن</th><th>البند</th><th style="width:105px">النوع</th><th style="width:85px">الكمية</th><th style="width:105px">السعر</th><th style="width:70px">المتاح</th><th style="width:40px"></th></tr></thead><tbody id="items"></tbody></table></div><button type="button" class="btn btn-ghost btn-sm" id="additem">+ بند</button>` : ""}
+      <div class="field"><label>${kind === "quote" ? "عنوان العرض (داخلي — لا يُطبع)" : "العنوان *"}</label><input class="input" name="title" ${kind === "quote" ? "" : "required"} value="${esc(x.title || defTitle)}"></div>
+      ${withItems ? `<label style="font-size:13px;font-weight:700;color:var(--brand-dark)">البنود ${kind === "quote" ? "— اختر الصنف من المخزن ليُسحب سعره ونوع بيعه ويظهر المتاح" : ""}</label><div class="tbl-wrap items-tbl" style="margin:6px 0 10px"><table><thead><tr><th style="min-width:150px">من المخزن</th><th style="min-width:175px">البند</th><th style="min-width:115px">الوحدة</th><th style="width:80px">الكمية</th><th style="width:100px">السعر</th><th style="width:105px">السعر الإجمالي</th><th style="width:55px">المتاح</th><th style="width:36px"></th></tr></thead><tbody id="items"></tbody></table></div><button type="button" class="btn btn-ghost btn-sm" id="additem">+ بند</button>` : ""}
       <div class="grid2 mt"><div class="field"><label>${kind === "receipt" ? "المبلغ المستلم *" : (kind === "invoice" ? "المبلغ الإجمالي شامل الضريبة 15%" : "المبلغ الإجمالي")} (ر.س)</label><input class="input" type="number" step="0.01" name="amount" value="${x.amount || 0}" ${withItems ? "readonly" : ""}></div>
       <div class="field"><label>الحالة</label><select class="input" name="status">${Object.keys(DOC_STATUS).map((k) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${DOC_STATUS[k][0]}</option>`).join("")}</select></div>
       ${withDate ? `<div class="field"><label>الموعد</label><input class="input" type="date" name="scheduled_date" value="${x.scheduled_date || ""}"></div>` : ""}</div>
       ${ctBlock}${qtBlock}
-      <div class="field"><label>${kind === "measurement" ? "تفاصيل الموقع والملاحظات" : isContract ? "شروط العقد" : kind === "receipt" ? "طريقة الدفع والملاحظات" : "التفاصيل"}</label><textarea class="input" name="details" rows="${isContract ? 6 : 3}">${esc(x.details != null && x.details !== "" ? x.details : isContract && isNew ? CT_TERMS : "")}</textarea></div></form>`,
+      <div class="field"><label>المرفقات (صور وملفات — معاينة وحذف وأكثر من ملف)</label><input class="input" type="file" id="doc-att" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.dwg"><div id="doc-att-list" style="margin-top:8px"></div></div><div class="field"><label>${kind === "measurement" ? "تفاصيل الموقع والملاحظات" : isContract ? "شروط العقد" : kind === "receipt" ? "طريقة الدفع والملاحظات" : "التفاصيل"}</label><textarea class="input" name="details" rows="${isContract ? 6 : 3}">${esc(x.details != null && x.details !== "" ? x.details : isContract && isNew ? CT_TERMS : "")}</textarea></div></form>`,
       `<button class="btn btn-primary" id="save">حفظ</button><button class="btn btn-line" data-close>إلغاء</button>`);
-    if (isContract) ov.querySelector(".modal").classList.add("modal-wide");
+    if (withItems) ov.querySelector(".modal").classList.add("modal-wide"); /* v5.6.39: توسيع نافذة المستند لقراءة أعمدة البنود كاملة */
     const os = $("[name=order_id]", ov); os.innerHTML = orderOpts();
+    /* اختيار العميل: بحث بالاسم أو الجوال + إضافة عميل جديد من نفس الشاشة */
+    (function wireCustPicker() {
+      const host = ov.querySelector("[data-cpick]"); if (!host) return;
+      const q = host.querySelector('[data-cp="q"]');
+      const list = host.querySelector('[data-cp="list"]');
+      const hid = host.querySelector('[name="customer_id"]');
+      const chosen = host.querySelector('[data-cp="chosen"]');
+      const formBox = host.querySelector('[data-cp="form"]');
+      const pick = (c) => {
+        hid.value = c.id;
+        q.value = c.name + (c.phone ? " — " + c.phone : "");
+        chosen.textContent = "مختار: " + c.name;
+        list.style.display = "none";
+        hid.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const draw = (term) => {
+        const t = String(term || "").trim();
+        const digits = t.replace(/[^0-9]/g, "");
+        const hits = S.customers.filter((c) => {
+          if (!t) return false;
+          const byName = String(c.name || "").indexOf(t) >= 0;
+          const byPhone = digits.length >= 2 && String(c.phone || "").replace(/[^0-9]/g, "").indexOf(digits) >= 0;
+          return byName || byPhone;
+        }).slice(0, 8);
+        if (!t) { list.style.display = "none"; return; }
+        list.innerHTML = hits.length
+          ? hits.map((c) => `<div class="cpick-item" data-cid="${c.id}"><b>${esc(c.name)}</b><span dir="ltr">${esc(c.phone || "")}</span></div>`).join("")
+          : `<div class="cpick-item" style="color:var(--muted)">لا يوجد عميل مطابق — استخدم «عميل جديد»</div>`;
+        list.style.display = "block";
+        list.querySelectorAll("[data-cid]").forEach((el) => (el.onclick = () => { const c = S.customers.find((y) => y.id === el.dataset.cid); if (c) pick(c); }));
+      };
+      q.addEventListener("input", () => draw(q.value));
+      q.addEventListener("focus", () => draw(q.value));
+      host.querySelector('[data-cp="new"]').onclick = () => { formBox.style.display = formBox.style.display === "none" ? "grid" : "none"; };
+      host.querySelector('[data-cp="save"]').onclick = async () => {
+        const nm = host.querySelector('[data-cp="name"]').value.trim();
+        const ph = host.querySelector('[data-cp="phone"]').value.trim();
+        if (!nm) return toast("اكتب اسم العميل", "err");
+        const cr = await sb.from("customers").insert({ name: nm, phone: ph || null, customer_type: "individual", branch_id: S.profile && S.profile.branch_id, created_by: S.user.id }).select().single();
+        if (cr.error) return toast(errMsg(cr.error), "err");
+        S.customers.push(cr.data);
+        pick(cr.data);
+        formBox.style.display = "none";
+        toast("تمت إضافة العميل واختياره", "ok");
+      };
+    })();
     let items = (x.items || []).map((i) => Object.assign({}, i));
     const invOpts = (sel) => `<option value="">— بند حر —</option>` + stockList.map((i) => `<option value="${i.id}" ${sel === i.id ? "selected" : ""}>${esc(i.name)}</option>`).join("");
     const availTxt = (i) => (i.inventory_item_id && stk ? (() => { const a = stk.avail(i.inventory_item_id); const bad = Number(i.qty) > a; return `<span style="color:${bad ? "var(--red)" : "var(--green)"};font-weight:700">${a}</span>`; })() : "—");
     const sum = () => { let t = items.reduce((a, i) => a + itemTotal(i), 0); if (kind === "quote") { const disc = Number(($("#qt-disc", ov) || { value: 0 }).value || 0); t = Math.max(0, t - disc); if ($("#qt-vat", ov) && $("#qt-vat", ov).checked) t = t * 1.15; } else if (kind === "invoice") { const sel = $("[name=order_id]", ov); const oid = sel ? sel.value : (x.order_id || ""); const oo = oid ? S.orders.find((y) => y.id === oid) : null; const base = t > 0 ? t : (oo ? Number(oo.total_value || 0) : 0); const vatOff = !!(x && x.meta && x.meta.vat === false); t = vatOff ? base : base * (1 + VAT_RATE); t = Math.round(t * 100) / 100; } $("[name=amount]", ov).value = t.toFixed(2); };
     const drawItems = () => {
       const tb = $("#items", ov); if (!tb) return;
-      tb.innerHTML = items.map((i, n) => `<tr><td><select class="input" data-i="${n}" data-k="inventory_item_id">${invOpts(i.inventory_item_id)}</select></td><td><input class="input" data-i="${n}" data-k="name" value="${esc(i.name)}"></td><td><select class="input" data-i="${n}" data-k="sale_type"><option value="piece" ${i.sale_type !== "meter" && i.sale_type !== "sqm" ? "selected" : ""}>بالقطعة</option><option value="meter" ${i.sale_type === "meter" ? "selected" : ""}>بالمتر</option><option value="sqm" ${i.sale_type === "sqm" ? "selected" : ""}>بالمتر المربع</option></select></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="qty" value="${i.qty}"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="price" value="${i.price}"></td><td data-av="${n}" style="text-align:center">${availTxt(i)}</td><td><button type="button" class="btn btn-danger btn-sm" data-rm="${n}">×</button></td></tr>`).join("");
+      tb.innerHTML = items.map((i, n) => `<tr><td><select class="input" data-i="${n}" data-k="inventory_item_id">${invOpts(i.inventory_item_id)}</select></td><td><input class="input" data-i="${n}" data-k="name" value="${esc(i.name)}" style="min-width:160px;width:100%"></td><td><select class="input" data-i="${n}" data-k="sale_type"><option value="piece" ${i.sale_type !== "meter" && i.sale_type !== "sqm" ? "selected" : ""}>قطعة</option><option value="sqm" ${i.sale_type === "sqm" ? "selected" : ""}>متر مربع</option><option value="meter" ${i.sale_type === "meter" ? "selected" : ""}>متر طولي</option></select></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="qty" value="${i.qty}" style="min-width:72px;text-align:center"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="price" value="${i.price}" style="min-width:95px;text-align:center"></td><td><input class="input" type="number" step="0.01" data-i="${n}" data-k="total_manual" value="${i.total_manual != null && i.total_manual !== "" ? Number(i.total_manual).toFixed(2) : Number(itemTotal(i)).toFixed(2)}" title="يُحسب تلقائياً: الكمية × السعر — اكتب رقماً لتغييره" style="min-width:115px;font-weight:700"></td><td data-av="${n}" style="text-align:center">${availTxt(i)}</td><td><button type="button" class="btn btn-danger btn-sm" data-rm="${n}">×</button></td></tr>`).join("");
       sum();
     };
-    const newItem = () => ({ name: "", qty: 1, price: 0, sale_type: "piece", inventory_item_id: "" });
+    const newItem = () => ({ name: "", size: "", qty: 1, price: 0, sale_type: "piece", inventory_item_id: "" });
     const autoFill = () => {
       // تعبئة تلقائية للعقد: العنوان + البنود من آخر عرض سعر للطلب/العميل + مبلغ الطلب
       if (!(isContract || kind === "invoice") || !isNew) return;
@@ -1177,7 +1239,7 @@
       drawItems();
       $("#additem", ov).onclick = () => { items.push(newItem()); drawItems(); };
       const tb = $("#items", ov);
-      tb.addEventListener("input", (e) => { const t = e.target; if (t.dataset.i == null || t.dataset.k === "inventory_item_id") return; const it = items[t.dataset.i]; it[t.dataset.k] = ["qty", "price"].includes(t.dataset.k) ? Math.max(0, Number(t.value) || 0) : t.value; if (t.dataset.k === "qty") { const av = tb.querySelector(`[data-av="${t.dataset.i}"]`); if (av) av.innerHTML = availTxt(it); } sum(); });
+      tb.addEventListener("input", (e) => { const t = e.target; if (t.dataset.i == null || t.dataset.k === "inventory_item_id") return; const it = items[t.dataset.i]; it[t.dataset.k] = ["qty", "price", "total_manual"].includes(t.dataset.k) ? Math.max(0, Number(t.value) || 0) : t.value; if (t.dataset.k === "qty" || t.dataset.k === "price") { it.total_manual = null; const ti = tb.querySelector(`[data-i="${t.dataset.i}"][data-k="total_manual"]`); if (ti) ti.value = Number(itemTotal(it)).toFixed(2); } if (t.dataset.k === "qty") { const av = tb.querySelector(`[data-av="${t.dataset.i}"]`); if (av) av.innerHTML = availTxt(it); } sum(); });
       tb.addEventListener("change", (e) => { const t = e.target; if (t.dataset.i == null) return; const it = items[t.dataset.i];
         if (t.dataset.k === "sale_type") { it.sale_type = t.value; return; }
         if (t.dataset.k !== "inventory_item_id") return;
@@ -1186,6 +1248,16 @@
         drawItems(); });
       tb.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) { items.splice(+b.dataset.rm, 1); if (!items.length) items.push(newItem()); drawItems(); } });
     }
+    (function wireAtt() {
+      const F = FILES(); const box = $("#doc-att-list", ov); const input = $("#doc-att", ov); if (!box || !input) return;
+      const draw = () => {
+        box.innerHTML = F ? F.photos(meta.attachments, "doc-att-del") : '<div class="p2-muted">الرفع غير متاح</div>';
+        if (F) F.hydratePhotos(box);
+        box.querySelectorAll("[data-act='doc-att-del']").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); meta.attachments = meta.attachments.filter((p) => p !== b.dataset.path); draw(); }));
+      };
+      input.onchange = async (e) => { if (!F) return toast("الرفع غير متاح", "err"); const paths = await F.upload(e.target.files, "documents"); meta.attachments = meta.attachments.concat(paths); e.target.value = ""; draw(); };
+      draw();
+    })();
     if (isContract) {
       const F = FILES();
       const draw = (key, host) => { const h = $(host, ov); if (!F) { h.innerHTML = '<div class="p2-muted">الرفع غير متاح</div>'; return; } h.innerHTML = F.photos(meta[key], "ct-del:" + key); F.hydratePhotos(h); h.querySelectorAll("[data-act^='ct-del:']").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const k = b.dataset.act.split(":")[1]; meta[k] = meta[k].filter((p) => p !== b.dataset.path); draw(k, k === "design_images" ? "#ct-design-list" : "#ct-drawing-list"); })); };
@@ -1203,7 +1275,7 @@
       const f = $("#mf", ov); if (!f.reportValidity()) return;
       const v = formData(f); if (!v.customer_id) return toast("اختر العميل أولاً", "err"); if (Number(v.amount || 0) < 0) return toast("المبلغ لا يكون بالسالب", "err"); v.kind = kind; v.order_id = v.order_id || null; v.scheduled_date = v.scheduled_date || null; v.amount = Number(v.amount || 0);
       if (withItems) {
-        v.items = items.filter((i) => i.name).map((i) => ({ name: i.name, qty: Number(i.qty), price: Number(i.price), sale_type: (i.sale_type === "meter" || i.sale_type === "sqm") ? i.sale_type : "piece", inventory_item_id: i.inventory_item_id || null }));
+        v.items = items.filter((i) => i.name).map((i) => ({ name: i.name, size: i.size || "", qty: Number(i.qty), price: Number(i.price), total_manual: (i.total_manual != null && i.total_manual !== "") ? Number(i.total_manual) : null, sale_type: (i.sale_type === "meter" || i.sale_type === "sqm") ? i.sale_type : "piece", inventory_item_id: i.inventory_item_id || null }));
         if (kind === "quote" && stk) { const short = v.items.filter((i) => i.inventory_item_id && Number(i.qty) > stk.avail(i.inventory_item_id)); if (short.length) toast("تنبيه: الكمية المطلوبة أكبر من المتاح بالمخزن في: " + short.map((i) => i.name).join("، "), "err"); }
       }
       if (kind === "receipt" && v.amount <= 0) return toast("أدخل المبلغ المستلم", "err");
@@ -1222,15 +1294,16 @@
         const vatOff = !!(x && x.meta && x.meta.vat === false);
         const vat = vatOff ? 0 : base * VAT_RATE;
         v.amount = Math.round((base + vat) * 100) / 100;
-        v.meta = Object.assign({}, (x && x.meta) || {}, { vat_base: base, vat_amount: vat });
+        v.meta = Object.assign({}, (x && x.meta) || {}, { vat_base: base, vat_amount: vat, totals: { sub: base, disc: 0, net: base, vat, total: Math.round((base + vat) * 100) / 100 } });
         if (v.amount <= 0) return toast("أضف بنود الفاتورة أو مبلغاً قبل الحفظ", "err");
       }
       if (isContract) {
         const fields = {}; ov.querySelectorAll("[data-cf]").forEach((e) => { if (e.value.trim()) fields[e.dataset.cf] = e.value.trim(); });
         const dep = $("#ct-dep", ov).value;
-        v.meta = { design_images: meta.design_images, drawing_images: meta.drawing_images, fields, deposit: dep === "" ? null : Number(dep), payment_terms: $("#ct-pay", ov).value.trim() };
+        v.meta = { design_images: meta.design_images, drawing_images: meta.drawing_images, fields, deposit: dep === "" ? null : Number(dep), payment_terms: $("#ct-pay", ov).value.trim() }; const csub = (v.items || []).reduce((a, i) => a + Number(i.qty || 0) * Number(i.price || 0), 0); v.meta.totals = { sub: csub, disc: 0, net: csub, vat: 0, total: Number(v.amount || csub) };
       }
-      if (kind === "quote") v.meta = Object.assign({}, (x && x.meta) || {}, { discount: Number($("#qt-disc", ov).value || 0), offer_type: $("#qt-type", ov).value, vat: $("#qt-vat", ov).checked });
+      if (kind === "quote") { const disc = Number($("#qt-disc", ov).value || 0); const on = $("#qt-vat", ov).checked; const sub = (v.items || []).reduce((a, i) => a + Number(i.qty || 0) * Number(i.price || 0), 0); const net = Math.max(0, sub - disc); const vat = on ? net * 0.15 : 0; v.meta = Object.assign({}, (x && x.meta) || {}, { discount: disc, offer_type: $("#qt-type", ov).value, vat: on, totals: { sub, disc, net, vat, total: Math.round((net + vat) * 100) / 100 } }); v.amount = Math.round((net + vat) * 100) / 100; }
+      v.meta = Object.assign({}, (x && x.meta) || {}, v.meta || {}, { attachments: meta.attachments });
       const save = (val) => (x.id ? sb.from("documents").update(val).eq("id", x.id).select().single() : sb.from("documents").insert({ ...val, created_by: S.user.id }).select().single());
       const hasItems = Array.isArray(v.items);
       if (hasItems) v.meta = Object.assign({}, (x && x.meta) || {}, v.meta || {}, { items: v.items });
@@ -1247,9 +1320,17 @@
   }
 
   function quoteTotals(x) {
+    /* v5.6.40: مصدر واحد للحقيقة — الطباعة تقرأ المبالغ المحفوظة في المستند ولا تعيد حسابها */
     const m = x.meta || {}; const items = Array.isArray(x.items) ? x.items : [];
-    const sub = items.reduce((a, i) => a + itemTotal(i), 0);
+    if (m.totals && m.totals.total != null) return { sub: Number(m.totals.sub || 0), disc: Number(m.totals.disc || 0), net: Number(m.totals.net || 0), vat: Number(m.totals.vat || 0), total: Number(m.totals.total || 0) };
+    const stored = Number(x.amount || 0);
     const disc = Number(m.discount || 0);
+    if (stored > 0) {
+      const net = m.vat === false ? stored : Math.round((stored / 1.15) * 100) / 100;
+      const vat = Math.round((stored - net) * 100) / 100;
+      return { sub: Math.round((net + disc) * 100) / 100, disc, net, vat, total: stored };
+    }
+    const sub = items.reduce((a, i) => a + itemTotal(i), 0);
     const net = Math.max(0, sub - disc);
     const vat = m.vat === false ? 0 : net * 0.15;
     return { sub, disc, net, vat, total: net + vat };
@@ -1292,9 +1373,9 @@
       <div class="meta"><div><b>رقم العرض:</b> ${x.doc_no}</div><div><b>التاريخ:</b> ${d(x.created_at)}</div></div>
       <div class="contact" dir="ltr">Tel: +966 55 166 6774 · Tax No. (TIN): ${CO.tax} · CRN: ${CO.cr}</div></header>
       <h1>عرض سعر</h1>
-      <div class="cf"><div><b>اسم العميل:</b> ${esc(c.name)}</div><div><b>رقم الهاتف:</b> <span dir="ltr">${esc(c.phone || "—")}</span></div><div><b>الرقم الضريبي:</b> ${esc(c.tax_no || "—")}</div><div><b>العنوان:</b> ${esc(c.address || c.city || "—")}</div><div style="grid-column:1/-1"><b>طلب العميل:</b> ${esc(x.title || (o && o.work_type) || "—")}</div></div>
-      <table><thead><tr><th>م</th><th>رمز الصنف</th><th>اسم الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>
-      ${items.map((i, n) => { const inv = invOf(i); return `<tr><td>${n + 1}</td><td>${esc(inv && inv.sku || "—")}</td><td>${esc(i.name)}</td><td>${esc(i.qty)} ${esc(unitLbl(i))}</td><td>${money(i.price)}</td><td>${money(itemTotal(i))}</td></tr>`; }).join("")}</tbody></table>
+      <div class="cf"><div><b>اسم العميل:</b> ${esc(c.name)}</div><div><b>رقم الهاتف:</b> <span dir="ltr">${esc(c.phone || "—")}</span></div><div><b>الرقم الضريبي:</b> ${esc(c.tax_no || "—")}</div><div><b>العنوان:</b> ${esc(c.address || c.city || "—")}</div></div>
+      <table><thead><tr><th style="width:44px;min-width:44px;white-space:nowrap">م</th><th style="min-width:96px">رمز الصنف</th><th style="min-width:200px">اسم الصنف</th><th style="min-width:96px">الوحدة</th><th style="min-width:74px">الكمية</th><th style="min-width:82px">السعر</th><th style="min-width:90px">الإجمالي</th></tr></thead><tbody>
+      ${items.map((i, n) => { const inv = invOf(i); return `<tr><td style="white-space:nowrap">${n + 1}</td><td>${esc(inv && inv.sku || "—")}</td><td style="white-space:normal;word-break:break-word">${esc(i.name)}</td><td style="white-space:nowrap">${esc(unitLbl(i) || "قطعة")}</td><td style="white-space:nowrap">${esc(i.qty)}</td><td style="white-space:nowrap">${money(i.price)}</td><td style="white-space:nowrap">${money(itemTotal(i))}</td></tr>`; }).join("")}</tbody></table>
       <div class="tot"><div><span>الإجمالي قبل الخصم</span><b>${money(t.sub)}</b></div><div><span>الخصم</span><b>${money(t.disc)}</b></div><div><span>الإجمالي غير شامل ضريبة القيمة المضافة</span><b>${money(t.net)}</b></div><div><span>ضريبة القيمة المضافة (15%)</span><b>${money(t.vat)}</b></div><div><span><b>الإجمالي شامل ضريبة القيمة المضافة</b></span><b>${money(t.total)}</b></div></div>
       <div class="words">المبلغ كتابةً: ${esc(tafqeet(t.total))}</div>
       ${x.details ? `<div style="white-space:pre-wrap;margin-top:14px;line-height:1.9">${esc(x.details)}</div>` : ""}
@@ -1312,8 +1393,8 @@
     <header><div class="brand">${logoSVG(170)}<div>Home Marble</div></div><div style="text-align:left"><div><b>رقم المستند:</b> ${x.doc_no}</div><div><b>التاريخ:</b> ${d(x.created_at)}</div>${o ? `<div><b>رقم الطلب:</b> ${o.order_no}</div>` : ""}</div></header>
     <h1>${DOC[x.kind][0]}</h1><div>${esc(x.kind === "receipt" ? receiptPrintTitle(x, o) : x.title)}</div>
     <div class="meta"><div><b>العميل:</b> ${esc(c.name)}</div><div><b>الجوال:</b> ${esc(c.phone || "—")}</div><div><b>المدينة:</b> ${esc(c.city || "—")}</div><div><b>الفرع:</b> ${esc(branchName(o ? o.branch_id : c.branch_id))}</div>${x.scheduled_date ? `<div><b>الموعد:</b> ${d(x.scheduled_date)}</div>` : ""}${o ? `<div><b>نوع العمل:</b> ${esc(o.work_type)}</div>` : ""}</div>
-    ${items.length ? `<table><thead><tr><th>#</th><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.name)}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.qty * i.price)}</td></tr>`).join("")}</tbody></table>` : ""}
-    ${x.kind === "invoice" && o ? (() => { const tt = orderTotals(o); const paid = tt.paid; const rem = Math.max(0, Number(x.amount || 0) - paid); return `<table style="width:56%;margin-right:auto;margin-top:16px"><tbody><tr><td>قيمة الطلب (بدون ضريبة)</td><td style="text-align:left">${money(tt.base)}</td></tr><tr><td>ضريبة القيمة المضافة 15%</td><td style="text-align:left">${money(tt.vat)}</td></tr><tr><td><b>الإجمالي شامل الضريبة</b></td><td style="text-align:left"><b>${money(x.amount)}</b></td></tr><tr><td>المدفوع مقدماً</td><td style="text-align:left;color:#1a7f37">${money(paid)}</td></tr><tr><td><b>المتبقي</b></td><td style="text-align:left"><b style="color:#7e1416">${money(rem)}</b></td></tr></tbody></table>`; })() : (Number(x.amount) ? `<div class="total">${x.kind === "receipt" ? "المبلغ المستلم" : "الإجمالي"}: ${money(x.amount)} ريال سعودي</div>` : "")}
+    ${items.length ? `<table><thead><tr><th>#</th><th>البند</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.name)}</td><td>${esc(unitLbl(i) || "قطعة")}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(itemTotal(i))}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${x.kind === "invoice" && o ? (() => { const tt = orderTotals(o); const paid = tt.paid; const amt = Number(x.amount || 0); const mm = x.meta || {}; const base = mm.vat_base != null ? Number(mm.vat_base) : (mm.vat === false ? amt : Math.round((amt / 1.15) * 100) / 100); const vat = mm.vat_amount != null ? Number(mm.vat_amount) : Math.round((amt - base) * 100) / 100; const rem = Math.max(0, amt - paid); return `<table style="width:56%;margin-right:auto;margin-top:16px"><tbody><tr><td>قيمة الطلب (بدون ضريبة)</td><td style="text-align:left">${money(base)}</td></tr><tr><td>ضريبة القيمة المضافة 15%</td><td style="text-align:left">${money(vat)}</td></tr><tr><td><b>الإجمالي شامل الضريبة</b></td><td style="text-align:left"><b>${money(x.amount)}</b></td></tr><tr><td>المدفوع مقدماً</td><td style="text-align:left;color:#1a7f37">${money(paid)}</td></tr><tr><td><b>المتبقي</b></td><td style="text-align:left"><b style="color:#7e1416">${money(rem)}</b></td></tr></tbody></table>`; })() : (Number(x.amount) ? `<div class="total">${x.kind === "receipt" ? "المبلغ المستلم" : "الإجمالي"}: ${money(x.amount)} ريال سعودي</div>` : "")}
     ${x.details ? `<div class="details">${esc(x.details)}</div>` : ""}
     <div class="sign"><div>توقيع العميل</div><div>ختم وتوقيع هوم ماربل</div></div>
     <footer>هوم ماربل · الرياض – الخرج · نعزز جمال مساحتكم .. بالرخام والتصميم</footer>
@@ -1336,6 +1417,7 @@
     if (a.startsWith("go:")) return (location.hash = "#/" + a.slice(3));
     if (a === "edit-doc") return docForm(null, S.documents.find((x) => x.id === el.dataset.id));
     if (a === "print") { const dx = S.documents.find((x) => x.id === el.dataset.id); return dx.kind === "contract" ? printContract(dx) : printDoc(dx); }
+    if (a === "open-att") { const p = el.dataset.path; try { const r = await sb.storage.from("hm-files").createSignedUrl(p, 3600); if (r.error || !r.data) return toast("تعذّر فتح المرفق", "err"); window.open(r.data.signedUrl, "_blank"); } catch (e) { toast("تعذّر فتح المرفق", "err"); } return; }
     if (a === "new-branch") {
       const ov = modal("فرع / معرض جديد", `<form id="mf"><div class="field"><label>اسم الفرع</label><input class="input" name="name" required placeholder="معرض ..."></div><div class="field"><label>المدينة</label><input class="input" name="city" required></div></form>`, `<button class="btn btn-primary" id="save">حفظ</button>`);
       $("#save", ov).onclick = async () => { const f = $("#mf", ov); if (!f.reportValidity()) return; const r = await sb.from("branches").insert(formData(f)); if (r.error) return toast(errMsg(r.error), "err"); closeModal(); refresh(); };
