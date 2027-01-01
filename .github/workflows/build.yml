@@ -14,6 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Sync the live site into app/ (5.6.253)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'site.zip'
+          Invoke-WebRequest -Uri 'https://homemarble.vercel.app/downloads/HomeMarble-site-source-5.6.250.zip' -OutFile $zip
+          if (Test-Path app) { Remove-Item -Recurse -Force app }
+          Expand-Archive -Path $zip -DestinationPath app -Force
+          Select-String -Path app/index.html -Pattern HM_BUILD
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
